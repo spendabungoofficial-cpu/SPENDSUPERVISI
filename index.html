@@ -292,6 +292,11 @@ img,canvas{max-width:100%}
 </div>
 
 <!-- MODAL FORM -->
+<div class="modal fade" id="modalLihat" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h6 class="modal-title" id="lihatJudul"></h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body p-0" id="lihatBody" style="min-height:300px"></div>
+  <div class="modal-footer" id="lihatAksi"></div>
+</div></div></div>
 <div class="modal fade" id="modalForm" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
   <div class="modal-header"><h6 class="modal-title" id="modalJudul"></h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body" id="modalBody"></div>
@@ -342,7 +347,7 @@ const AKSES = {
   admin: MENU.map(m => m[0]),
   kepsek: ['beranda', 'dashboard', 'sekolah', 'guru', 'supervisor', 'jadwal', 'instrumen', 'supervisi', 'dokumen', 'hasil', 'tl', 'laporan', 'unduh'],
   supervisor: ['beranda', 'dashboard', 'sekolah', 'guru', 'supervisor', 'jadwal', 'instrumen', 'supervisi', 'dokumen', 'hasil', 'tl', 'laporan', 'unduh'],
-  pengawas: ['beranda', 'dashboard', 'sekolah', 'guru', 'jadwal', 'instrumen', 'supervisi', 'hasil', 'tl', 'laporan'],
+  pengawas: ['beranda', 'dashboard', 'sekolah', 'guru', 'jadwal', 'instrumen', 'supervisi', 'dokumen', 'hasil', 'tl', 'laporan'],
   guru: ['beranda', 'dashboard', 'jadwal', 'dokumen', 'hasil', 'tl']
 };
 const ROLE_NAMA = { admin: 'Admin', kepsek: 'Kepala Sekolah', supervisor: 'Supervisor', pengawas: 'Pengawas', guru: 'Guru' };
@@ -440,10 +445,23 @@ const P = {
     const data = guru ? D.dokumen.filter(d => d.guru === me.nama) : D.dokumen;
     const bd = s => `<span class="badge ${s === 'Disetujui' ? 'bg-success' : s === 'Ditolak' ? 'bg-danger' : 'bg-warning text-dark'}">${s}</span>`;
     const hit = s => data.filter(d => d.status === s).length;
-    const form = guru ? `<div class="kartu mb-3"><div class="row g-2"><div class="col-md-4"><select id="dk" class="form-select"><option>Perangkat Pembelajaran</option><option>Modul Ajar</option><option>Bahan Ajar</option><option>Media Pembelajaran</option></select></div><div class="col-md-5"><input type="file" id="dkf" class="form-control" accept=".pdf,.doc,.docx,.ppt,.pptx"></div><div class="col-md-3"><button class="btn btn-navy w-100" onclick="unggah()">Kirim</button></div></div><small class="text-muted">Dokumen dikirim ke admin dan kepala sekolah untuk disetujui. File asli tersimpan setelah penyimpanan terhubung (tahap berikutnya); saat ini yang tercatat nama file dan statusnya.</small></div>` : '';
-    const aksi = d => !kep ? '' : d.status === 'Menunggu' ? `<button class="btn btn-sm btn-success" onclick="putusDok(${d.id},'Disetujui')"><i class="bi bi-check2-circle"></i> Setujui</button> <button class="btn btn-sm btn-outline-danger" onclick="putusDok(${d.id},'Ditolak')">Tolak</button>` : `<button class="btn btn-sm btn-outline-secondary" onclick="putusDok(${d.id},'Menunggu')">Batalkan</button>`;
-    const baris = data.map(d => `<tr><td>${esc(d.guru)}</td><td>${esc(d.kategori)}</td><td>${esc(d.nama)}</td><td>${esc(d.tanggal)}</td><td>${bd(d.status)}</td><td>${esc(d.catatan) || '-'}</td>${kep ? `<td class="text-nowrap">${aksi(d)}</td>` : ''}</tr>`).join('');
-    return form + `<div class="kartu"><div class="d-flex gap-2 flex-wrap mb-3"><span class="badge bg-warning text-dark p-2">Menunggu: ${hit('Menunggu')}</span><span class="badge bg-success p-2">Disetujui: ${hit('Disetujui')}</span><span class="badge bg-danger p-2">Ditolak: ${hit('Ditolak')}</span></div><div class="d-flex gap-2 mb-3 flex-wrap"><input class="form-control" style="max-width:260px" placeholder="Cari..." oninput="cari(this.value)">${unduhBtn('dokumen')}</div><div class="table-responsive"><table class="table align-middle" id="tb"><thead><tr><th>Guru</th><th>Kategori</th><th>Nama file</th><th>Tanggal</th><th>Status</th><th>Catatan kepala sekolah</th>${kep ? '<th>Aksi</th>' : ''}</tr></thead><tbody>${baris || `<tr><td colspan="7" class="text-center text-muted">Belum ada dokumen.</td></tr>`}</tbody></table></div></div>`;
+    const form = guru ? `<div class="kartu mb-3">
+      <div class="row g-2">
+        <div class="col-md-4"><label class="form-label small mb-1">Kategori</label><select id="dk" class="form-select"><option>Perangkat Pembelajaran</option><option>Modul Ajar</option><option>Bahan Ajar</option><option>Media Pembelajaran</option></select></div>
+        <div class="col-md-8"><label class="form-label small mb-1">Cara pengiriman (pilih salah satu)</label>
+          <div class="btn-group w-100" role="group">
+            <input type="radio" class="btn-check" name="dmode" id="dm_file" value="file" checked onchange="modeDok()"><label class="btn btn-outline-primary" for="dm_file"><i class="bi bi-file-earmark-arrow-up"></i> Kirim File</label>
+            <input type="radio" class="btn-check" name="dmode" id="dm_link" value="link" onchange="modeDok()"><label class="btn btn-outline-primary" for="dm_link"><i class="bi bi-link-45deg"></i> Kirim Link Google Drive</label>
+          </div></div>
+        <div class="col-md-9" id="dm_boxFile"><input type="file" id="dkf" class="form-control" accept=".pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg"></div>
+        <div class="col-md-9 d-none" id="dm_boxLink"><div class="row g-2"><div class="col-md-5"><input type="text" id="dkj" class="form-control" placeholder="Judul (opsional)"></div><div class="col-md-7"><input type="url" id="dkl" class="form-control" placeholder="https://drive.google.com/..."></div></div></div>
+        <div class="col-md-3"><button class="btn btn-navy w-100" id="btnKirimDok" onclick="unggah()"><i class="bi bi-send"></i> Kirim</button></div>
+      </div>
+      <small class="text-muted d-block mt-2">File maksimal 5 MB (PDF, Word, PowerPoint, gambar). Untuk berkas besar atau banyak, gunakan opsi Link Google Drive dan pastikan akses berbagi diatur ke “Siapa saja yang memiliki link”.</small></div>` : '';
+    const aksi = d => `<button class="btn btn-sm btn-outline-primary" onclick="lihatDok(${d.id})"><i class="bi bi-eye"></i> Lihat</button> ` + (!kep ? '' : d.status === 'Menunggu' ? `<button class="btn btn-sm btn-success" onclick="putusDok(${d.id},'Disetujui')"><i class="bi bi-check2-circle"></i> Setujui</button> <button class="btn btn-sm btn-outline-danger" onclick="putusDok(${d.id},'Ditolak')">Tolak</button>` : `<button class="btn btn-sm btn-outline-secondary" onclick="putusDok(${d.id},'Menunggu')">Batalkan</button>`);
+    const berkas = d => `<i class="bi bi-${d.tipe === 'link' ? 'link-45deg' : 'file-earmark-text'}"></i> ${esc(d.nama)}${d.tipe === 'link' ? ' <span class="badge bg-info text-dark">Link</span>' : ''}`;
+    const baris = data.map(d => `<tr><td>${esc(d.guru)}</td><td>${esc(d.kategori)}</td><td>${berkas(d)}</td><td>${esc(d.tanggal)}</td><td>${bd(d.status)}</td><td>${esc(d.catatan) || '-'}</td><td class="text-nowrap">${aksi(d)}</td></tr>`).join('');
+    return form + `<div class="kartu"><div class="d-flex gap-2 flex-wrap mb-3"><span class="badge bg-warning text-dark p-2">Menunggu: ${hit('Menunggu')}</span><span class="badge bg-success p-2">Disetujui: ${hit('Disetujui')}</span><span class="badge bg-danger p-2">Ditolak: ${hit('Ditolak')}</span></div><div class="d-flex gap-2 mb-3 flex-wrap"><input class="form-control" style="max-width:260px" placeholder="Cari..." oninput="cari(this.value)">${unduhBtn('dokumen')}</div><div class="table-responsive"><table class="table align-middle" id="tb"><thead><tr><th>Guru</th><th>Kategori</th><th>File / Link</th><th>Tanggal</th><th>Status</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody>${baris || `<tr><td colspan="7" class="text-center text-muted">Belum ada dokumen.</td></tr>`}</tbody></table></div></div>`;
   },
   unduh() {
     return `<div class="grid-menu">${Object.entries(SET).map(([k, s], i) => `<div class="kartu"><div class="rc-i c${i % 6}" style="margin:0 0 10px;width:52px;height:52px;font-size:24px"><i class="bi bi-${s.ikon}"></i></div><h6 class="fw-bold" style="color:var(--navy)">${s.judul}</h6><small class="text-muted">${D[k].length} data</small><div class="d-flex gap-2 mt-3"><button class="btn btn-sm btn-primary" onclick="unduh('${k}','doc')"><i class="bi bi-file-earmark-word"></i> Word</button><button class="btn btn-sm btn-success" onclick="unduh('${k}','xlsx')"><i class="bi bi-file-earmark-excel"></i> Excel</button></div></div>`).join('')}</div>`;
@@ -480,10 +498,67 @@ function simpanSupervisi() {
   if (rek) D.tl.push({ id: Date.now() + 1, guru, rekomendasi: rek, tanggal: tgl });
   alert('Hasil supervisi tersimpan (sementara di browser). Nilai: ' + nilai + ' - ' + kategori(nilai)); buka('hasil');
 }
-function unggah() {
-  const f = $('dkf').files[0]; if (!f) return alert('Pilih file terlebih dahulu.');
-  if (f.size > 10 * 1024 * 1024) return alert('Ukuran file maksimal 10 MB.');
-  D.dokumen.push({ id: Date.now(), guru: me.role === 'guru' ? me.nama : '-', kategori: $('dk').value, nama: f.name, status: 'Menunggu', catatan: '', oleh: '', tanggal: new Date().toISOString().slice(0, 10) }); buka('dokumen');
+function modeDok() {
+  const f = $('dm_file').checked;
+  $('dm_boxFile').classList.toggle('d-none', !f); $('dm_boxLink').classList.toggle('d-none', f);
+}
+function bacaFile(f) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); }); }
+async function unggah() {
+  const mode = $('dm_link') && $('dm_link').checked ? 'link' : 'file';
+  const id = Date.now(), tgl = new Date().toISOString().slice(0, 10);
+  const rec = { id, guru: me.role === 'guru' ? me.nama : '-', kategori: $('dk').value, status: 'Menunggu', catatan: '', oleh: '', tanggal: tgl };
+  const btn = $('btnKirimDok');
+  if (mode === 'link') {
+    const url = $('dkl').value.trim();
+    if (!/^https?:\/\/\S+$/i.test(url)) return alert('Masukkan link yang valid, diawali http:// atau https://');
+    Object.assign(rec, { tipe: 'link', link: url, nama: $('dkj').value.trim() || 'Link Google Drive' });
+  } else {
+    const f = $('dkf').files[0]; if (!f) return alert('Pilih file terlebih dahulu.');
+    if (f.size > 5 * 1024 * 1024) return alert('Ukuran file maksimal 5 MB. Untuk file lebih besar, gunakan opsi Link Google Drive.');
+    if (!DBOK) return alert('Database belum terhubung sehingga file belum bisa dikirim. Silakan gunakan opsi Link Google Drive atau coba lagi nanti.');
+    btn.disabled = true; btn.innerHTML = 'Mengirim...';
+    try {
+      const data = await bacaFile(f);
+      await dbSave([['file_' + id, { nama: f.name, mime: f.type, data }]]);
+    } catch (e) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-send"></i> Kirim'; return alert('Gagal mengirim file. Periksa koneksi lalu coba lagi.'); }
+    Object.assign(rec, { tipe: 'file', nama: f.name, mime: f.type });
+  }
+  D.dokumen.push(rec); buka('dokumen');
+}
+/* ubah link Google Drive/Docs menjadi alamat pratinjau yang bisa ditampilkan */
+function drivePreview(u) {
+  let m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/);
+  if (m) return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+  m = u.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]+)/);
+  if (m) return 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview';
+  return '';
+}
+function aman(u) { return /^https?:\/\//i.test(u || '') ? u : '#'; }
+async function lihatDok(id) {
+  const d = D.dokumen.find(x => x.id === id); if (!d) return;
+  $('lihatJudul').textContent = d.nama + ' - ' + d.guru;
+  const body = $('lihatBody'), aksi = $('lihatAksi');
+  body.innerHTML = '<div class="p-5 text-center text-muted">Memuat...</div>'; aksi.innerHTML = '<button class="btn btn-light" data-bs-dismiss="modal">Tutup</button>';
+  bootstrap.Modal.getOrCreateInstance($('modalLihat')).show();
+  if (d.tipe === 'link') {
+    const pv = drivePreview(d.link);
+    aksi.insertAdjacentHTML('afterbegin', `<a class="btn btn-navy" href="${esc(aman(d.link))}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> Buka di Google Drive</a>`);
+    body.innerHTML = pv ? `<iframe src="${esc(pv)}" style="width:100%;height:75vh;border:0" allow="autoplay"></iframe>`
+      : `<div class="p-5 text-center"><i class="bi bi-folder2-open fs-1 text-primary"></i><p class="mt-2 mb-1">Link ini tidak dapat ditampilkan langsung di sini (misalnya link folder).</p><p class="small text-muted mb-0">Klik tombol “Buka di Google Drive” untuk melihat semua bahan ajar.</p></div>`;
+    return;
+  }
+  if (!d.nama || !(d.mime !== undefined || d.tipe === 'file')) { body.innerHTML = '<div class="p-5 text-center text-muted">Dokumen ini hanya tercatat nama filenya, berkas aslinya tidak tersedia.</div>'; return; }
+  try {
+    const r = await fetch(SB_TBL + '?select=value&key=eq.file_' + d.id, { headers: SBH });
+    const j = await r.json();
+    if (!r.ok || !j.length) throw 0;
+    const f = j[0].value, mime = f.mime || '';
+    const blob = await (await fetch(f.data)).blob(), url = URL.createObjectURL(blob);
+    aksi.insertAdjacentHTML('afterbegin', `<a class="btn btn-navy" href="${url}" download="${esc(f.nama)}"><i class="bi bi-download"></i> Unduh</a>`);
+    if (mime === 'application/pdf') body.innerHTML = `<iframe src="${url}" style="width:100%;height:75vh;border:0"></iframe>`;
+    else if (mime.startsWith('image/')) body.innerHTML = `<div class="text-center p-2"><img src="${url}" style="max-width:100%;max-height:75vh"></div>`;
+    else body.innerHTML = `<div class="p-5 text-center"><i class="bi bi-file-earmark-text fs-1 text-primary"></i><p class="mt-2 mb-1">File Word/PowerPoint tidak dapat dipratinjau di browser.</p><p class="small text-muted mb-0">Klik “Unduh” untuk membukanya.</p></div>`;
+  } catch (e) { body.innerHTML = '<div class="p-5 text-center text-danger">Berkas tidak dapat dimuat. Periksa koneksi database lalu coba lagi.</div>'; }
 }
 function tampilLaporan() {
   const h = D.hasil[+$('lp').value]; if (!h) { $('lpIsi').innerHTML = '<div class="kartu text-muted">Belum ada hasil supervisi. Isi dulu di menu Pelaksanaan Supervisi.</div>'; return; }
@@ -543,7 +618,7 @@ function dbStatus(t, st) {
   let e = $('dbst'); if (!e) { e = document.createElement('div'); e.id = 'dbst'; e.className = 'no-print'; e.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9998;font-size:12px;padding:4px 12px;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600'; document.body.appendChild(e); }
   e.textContent = t; e.style.color = st === 'ok' ? '#15803d' : st === 'bad' ? '#b91c1c' : '#b45309';
 }
-async function dbLoad() { const r = await fetch(SB_TBL + '?select=key,value', { headers: SBH, signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); lastLoad = Date.now(); return j; }
+async function dbLoad() { const r = await fetch(SB_TBL + '?select=key,value&key=not.like.file_*', { headers: SBH, signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); lastLoad = Date.now(); return j; }
 async function dbSave(rows) {
   const r = await fetch(SB_TBL + '?on_conflict=key', { method: 'POST', headers: { ...SBH, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.map(x => ({ key: x[0], value: x[1], updated_at: new Date().toISOString() }))) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -623,15 +698,15 @@ function hapusAkun(id) {
 const SET = {
   guru: { judul: 'Data Guru', ikon: 'people', cols: [['Nama', 'nama'], ['NIP', 'nip'], ['Mata Pelajaran', 'mapel'], ['Kelas', 'kelas']] },
   jadwal: { judul: 'Jadwal Supervisi', ikon: 'calendar-event', cols: [['Guru', 'guru'], ['Mapel', 'mapel'], ['Kelas', 'kelas'], ['Supervisor', 'supervisor'], ['Tanggal', 'tanggal'], ['Waktu', 'waktu'], ['Jenis', 'jenis'], ['Status', 'status']] },
-  dokumen: { judul: 'Dokumen Pembelajaran Guru', ikon: 'folder2-open', cols: [['Guru', 'guru'], ['Kategori', 'kategori'], ['Nama File', 'nama'], ['Tanggal Unggah', 'tanggal'], ['Status', 'status'], ['Catatan Kepala Sekolah', 'catatan'], ['Diputuskan Oleh', 'oleh']] },
+  dokumen: { judul: 'Dokumen Pembelajaran Guru', ikon: 'folder2-open', cols: [['Guru', 'guru'], ['Kategori', 'kategori'], ['Nama File / Judul', 'nama'], ['Link', 'link'], ['Tanggal Unggah', 'tanggal'], ['Status', 'status'], ['Catatan Kepala Sekolah', 'catatan'], ['Diputuskan Oleh', 'oleh']] },
   hasil: { judul: 'Hasil Supervisi', ikon: 'bar-chart-line', cols: [['Guru', 'guru'], ['Tanggal', 'tanggal'], ['Supervisor', 'supervisor'], ['Nilai', 'nilai'], ['Kategori', 'kategori'], ['Rekomendasi', 'rekomendasi']] },
   tl: { judul: 'Tindak Lanjut', ikon: 'arrow-repeat', cols: [['Guru', 'guru'], ['Rekomendasi', 'rekomendasi'], ['Tanggal', 'tanggal']] }
 };
-const isKep = () => !!me && ['kepsek', 'supervisor'].includes(me.role);
+const isKep = () => !!me && ['kepsek', 'supervisor', 'pengawas'].includes(me.role);
 const adaHak = () => !!me && ['admin', 'kepsek', 'supervisor'].includes(me.role);
 function unduhBtn(key) { return adaHak() && SET[key] ? `<div class="btn-group btn-group-sm ms-auto"><button class="btn btn-outline-primary" onclick="unduh('${key}','doc')">Word</button><button class="btn btn-outline-success" onclick="unduh('${key}','xlsx')">Excel</button></div>` : ''; }
 function notif() {
-  if (!adaHak()) return '';
+  if (!adaHak() && !isKep()) return '';
   const n = D.dokumen.filter(d => d.status === 'Menunggu').length; if (!n) return '';
   return `<div class="alert alert-warning d-flex align-items-center gap-2 mb-3"><span class="fs-4">📬</span><div class="flex-grow-1"><b>${n} dokumen guru menunggu persetujuan</b><br><small>${isKep() ? 'Silakan periksa dan setujui di menu Dokumen Pembelajaran.' : 'Menunggu persetujuan kepala sekolah.'}</small></div><button class="btn btn-sm btn-navy" onclick="buka('dokumen')">Buka</button></div>`;
 }
@@ -639,10 +714,10 @@ function badgeDok() {
   const a = document.querySelector('#menu a[data-m="dokumen"]'); if (!a) return;
   const o = a.querySelector('.nb'); if (o) o.remove();
   const n = D.dokumen.filter(d => d.status === 'Menunggu').length;
-  if (n && adaHak()) a.insertAdjacentHTML('beforeend', '<span class="badge bg-warning text-dark ms-auto nb">' + n + '</span>');
+  if (n && (adaHak() || isKep())) a.insertAdjacentHTML('beforeend', '<span class="badge bg-warning text-dark ms-auto nb">' + n + '</span>');
 }
 function putusDok(id, st) {
-  if (!isKep()) return alert('Hanya kepala sekolah dan supervisor yang dapat menyetujui dokumen.');
+  if (!isKep()) return alert('Hanya kepala sekolah, supervisor, dan pengawas yang dapat menyetujui dokumen.');
   const d = D.dokumen.find(x => x.id === id); if (!d) return;
   if (st === 'Disetujui') { if (!confirm('Setujui dokumen "' + d.nama + '" milik ' + d.guru + '?')) return; d.catatan = prompt('Catatan (boleh dikosongkan):', '') || ''; }
   else if (st === 'Ditolak') { const c = prompt('Alasan penolakan (wajib diisi):', ''); if (!c || !c.trim()) return alert('Alasan penolakan wajib diisi.'); d.catatan = c.trim(); }
