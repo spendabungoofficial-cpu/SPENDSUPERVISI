@@ -339,7 +339,7 @@ function togglePass() { const p = $('pass'); p.type = p.type === 'password' ? 't
 async function login() {
   const u = $('user').value.trim(), p = $('pass').value;
   if (!u || !p) return tampilErr('Isi nama pengguna dan kata sandi.');
-  if (!USERS.length) await initUsers();
+  await DBREADY; await dbRefresh();
   const usr = USERS.find(x => x.username.toLowerCase() === u.toLowerCase());
   if (!usr || usr.role !== $('role').value || usr.hash !== await sha(p, usr.username)) return tampilErr('Nama pengguna, kata sandi, atau peran tidak sesuai.');
   $('loginErr').classList.add('d-none'); $('pass').value = '';
@@ -510,12 +510,63 @@ async function sha(s, u) {
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
   catch (e) { let h = 5381; for (const c of t) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'x' + h; }
 }
-function simpanUsers() { try { localStorage.setItem(UKEY, JSON.stringify(USERS)); } catch (e) { } }
-async function initUsers() {
-  try { USERS = JSON.parse(localStorage.getItem(UKEY) || '[]'); } catch (e) { USERS = []; }
-  if (!USERS.length) { USERS = [{ id: 1, nama: 'Administrator', username: 'admin', role: 'admin', hash: await sha('admin123', 'admin') }]; simpanUsers(); }
+/* ---------- DATABASE SUPABASE ---------- */
+const SB_URL = 'https://wtmdqkvmiosruzojeucp.supabase.co';
+const SB_KEY = 'sb_publishable_GnnK1gUlOdasdGTnktKP_g_ykWpqPeh';
+const SB_TBL = SB_URL + '/rest/v1/sv_store';
+const SBH = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+const DB_KEYS = ['sekolah', 'guru', 'supervisor', 'jadwal', 'dokumen', 'hasil', 'tl'];
+let DBOK = false; const lastSaved = {};
+function dbStatus(t, st) {
+  let e = $('dbst'); if (!e) { e = document.createElement('div'); e.id = 'dbst'; e.className = 'no-print'; e.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:9998;font-size:12px;padding:4px 12px;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600'; document.body.appendChild(e); }
+  e.textContent = t; e.style.color = st === 'ok' ? '#15803d' : st === 'bad' ? '#b91c1c' : '#b45309';
 }
-initUsers();
+async function dbLoad() { const r = await fetch(SB_TBL + '?select=key,value', { headers: SBH }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+async function dbSave(rows) {
+  const r = await fetch(SB_TBL + '?on_conflict=key', { method: 'POST', headers: { ...SBH, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows.map(x => ({ key: x[0], value: x[1], updated_at: new Date().toISOString() }))) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+function simpanUsers() { try { localStorage.setItem(UKEY, JSON.stringify(USERS)); } catch (e) { } }
+async function adminBaru() { return { id: 1, nama: 'Administrator', username: 'admin', role: 'admin', hash: await sha('admin123', 'admin') }; }
+/* ambil data terbaru dari database; data lokal yang belum tersimpan tidak ditimpa */
+async function dbRefresh() {
+  if (!DBOK) return;
+  try {
+    const rows = await dbLoad();
+    rows.forEach(r => {
+      if (r.key === 'users') { if (JSON.stringify(USERS) === lastSaved.users) { USERS = r.value; lastSaved.users = JSON.stringify(USERS); } }
+      else if (DB_KEYS.includes(r.key) && JSON.stringify(D[r.key]) === lastSaved[r.key]) { D[r.key] = r.value; lastSaved[r.key] = JSON.stringify(r.value); }
+    });
+    dbStatus('Database: terhubung', 'ok');
+  } catch (e) { dbStatus('Database: gagal memuat', 'bad'); }
+}
+async function initUsers() {
+  let rows = null;
+  try { dbStatus('Menghubungkan database...', 'wait'); rows = await dbLoad(); DBOK = true; } catch (e) { DBOK = false; }
+  let lokal = []; try { lokal = JSON.parse(localStorage.getItem(UKEY) || '[]'); } catch (e) { }
+  if (!DBOK) {
+    USERS = lokal.length ? lokal : [await adminBaru()]; simpanUsers();
+    dbStatus('Database tidak terhubung (data lokal)', 'bad'); return;
+  }
+  const m = {}; rows.forEach(r => m[r.key] = r.value);
+  const seed = [];
+  DB_KEYS.forEach(k => { if (m[k] !== undefined) D[k] = m[k]; else seed.push([k, D[k]]); lastSaved[k] = JSON.stringify(D[k]); });
+  if (m.users && m.users.length) USERS = m.users; else { USERS = lokal.length ? lokal : [await adminBaru()]; seed.push(['users', USERS]); }
+  lastSaved.users = JSON.stringify(USERS); simpanUsers();
+  try { if (seed.length) await dbSave(seed); dbStatus('Database: terhubung', 'ok'); } catch (e) { DBOK = false; dbStatus('Database: gagal menyimpan', 'bad'); }
+}
+/* simpan otomatis setiap ada perubahan data */
+setInterval(async () => {
+  if (!DBOK) return;
+  const rows = [];
+  DB_KEYS.forEach(k => { const j = JSON.stringify(D[k]); if (j !== lastSaved[k]) rows.push([k, D[k], j]); });
+  const ju = JSON.stringify(USERS); if (lastSaved.users !== undefined && ju !== lastSaved.users) rows.push(['users', USERS, ju]);
+  if (!rows.length) return;
+  try { dbStatus('Menyimpan...', 'wait'); await dbSave(rows); rows.forEach(r => lastSaved[r[0]] = r[2]); dbStatus('Database: tersimpan', 'ok'); }
+  catch (e) { dbStatus('Database: gagal menyimpan', 'bad'); }
+}, 2000);
+setInterval(dbRefresh, 15000);
+const DBREADY = initUsers();
 function tampilErr(m) { const e = $('loginErr'); e.textContent = m; e.classList.remove('d-none'); anim(e, 'view-in'); }
 function formAkun(id) {
   const u = id ? USERS.find(x => x.id === id) : { nama: '', username: '', role: 'guru' };
